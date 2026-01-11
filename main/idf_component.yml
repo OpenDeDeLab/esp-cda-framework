@@ -1,0 +1,22 @@
+# ESP-IoT-Solution 项目依赖（增加I2C总线支持和BLE配网支持）
+dependencies:
+  # 基础组件
+  espressif/cmake_utilities: "^0.5.0"
+  
+  # 输入设备组件
+  espressif/button: "^3.0.0"
+  
+  # I2C总线组件 - 用于LIS2DH12传感器通信
+  espressif/i2c_bus: "^1.0.0"
+  
+  # LED灯条组件（通过组件管理器获取）- 启用WS2812支持
+  espressif/led_strip: "^2.5.0"
+  
+  # BLE配网组件 - 用于生成配网二维码
+  qrcode: "^0.1.0"
+
+  # SPI总线组件 - 注释掉，因为主要是为XVF7011使用
+  # espressif/spi_bus: "^1.0.0"
+  
+  # 可选：总线组件（如果需要其他外设）
+  # espressif/i2c_bus: "^1.0.0"

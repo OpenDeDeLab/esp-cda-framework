@@ -1,0 +1,7 @@
+# ESP-IDF CDA Template - Default Configuration
+# Customize based on your target chip and requirements
+
+# Custom partition table
+CONFIG_PARTITION_TABLE_CUSTOM=y
+CONFIG_PARTITION_TABLE_CUSTOM_FILENAME="partitions.csv"
+CONFIG_PARTITION_TABLE_FILENAME="partitions.csv"

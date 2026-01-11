@@ -1,0 +1,20 @@
+menu "HAL Configuration"
+
+    choice HAL_IMPLEMENTATION
+        prompt "HAL Implementation"
+        default HAL_IMPL_ESP32
+        help
+            Select the HAL implementation to use.
+
+        config HAL_IMPL_ESP32
+            bool "ESP32 Hardware"
+            help
+                Use real ESP32 hardware drivers.
+
+        config HAL_IMPL_MOCK
+            bool "Mock (for PC testing)"
+            help
+                Use mock implementation for PC/Linux testing.
+    endchoice
+
+endmenu

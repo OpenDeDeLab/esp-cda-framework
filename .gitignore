@@ -1,0 +1,82 @@
+# ESP-IDF specific
+build/
+sdkconfig
+sdkconfig.old
+dependencies.lock
+
+# Managed components (usually auto-downloaded)
+managed_components/
+
+# IDE specific files
+.vscode/
+.idea/
+*.code-workspace
+
+# Logs
+*.log
+
+# OS specific files
+.DS_Store
+Thumbs.db
+desktop.ini
+
+# Python
+__pycache__/
+*.py[cod]
+*$py.class
+*.so
+.Python
+env/
+venv/
+.env
+.venv/
+
+# Temporary files
+*.tmp
+*.temp
+*~
+*.swp
+*.swo
+
+# Certificate and key files
+*.pem
+*.key
+*.crt
+*.p12
+
+# Compilation files
+*.o
+*.a
+*.so
+*.elf
+*.bin
+*.map
+
+# Flash download tool
+flash_project_args
+
+# Partition table
+partition_table.bin
+
+# Bootloader
+bootloader.bin
+
+# Application binary
+*.bin
+
+# Core dumps
+core.*
+
+# IDF monitor output
+monitor.log
+
+# Unit test results
+test_results.xml
+
+# Coverage reports
+htmlcov/
+.coverage
+coverage.xml
+
+# Custom config (if you have local overrides)
+sdkconfig.local
