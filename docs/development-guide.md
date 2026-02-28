@@ -1,290 +1,231 @@
-# ESP32-C2 项目开发手册
+# ESP32 CDA 开发手册（含 Mock 与单元测试）
 
-本手册帮助开发者在现有架构下快速完成需求开发。
+本手册面向本仓库的日常开发、重构与测试协作，目标是：
+
+- 让业务逻辑和硬件实现解耦，支持并行开发
+- 让问题尽量在烧录前暴露（Host Mock）
+- 让硬件行为在真机上可验证（Driver/HAL 测试）
 
 ---
 
-## 一、架构概览
+## 一、架构总览
 
-本项目采用 **CDA（Component-Driven Architecture）四层架构**：
+本项目采用 CDA（Component-Driven Architecture）分层：
 
 ```
 ┌─────────────────────────────────────────┐
 │           Coordinator 层                 │  ← 状态机、消息分发
 │         (app_coordinator)               │
 ├─────────────────────────────────────────┤
-│            Feature 层                    │  ← 业务逻辑
-│  (feature_battery_monitor, feature_*)   │
+│            Feature 层                    │  ← 业务逻辑（可在 Host 侧高覆盖）
+│   (feature_feedback_manager, feature_*) │
 ├─────────────────────────────────────────┤
-│            Service 层                    │  ← 通用服务
-│  (service_wifi_manager, service_mqtt)   │
+│            Service 层                    │  ← 通用服务（网络/存储/协议）
+│         (service_wifi, service_*)       │
 ├─────────────────────────────────────────┤
-│             HAL 层                       │  ← 硬件抽象
-│        (hal_interface)                  │
+│             HAL 层                       │  ← 统一硬件抽象
+│   (hal_interface + hal_esp32/hal_mock)  │
 ├─────────────────────────────────────────┤
-│            Driver 层                     │  ← 硬件驱动
-│  (driver_buzzer, driver_ws2812, ...)    │
+│            Driver 层                     │  ← 直接操作寄存器/外设
+│      (driver_button, driver_led, ...)   │
 └─────────────────────────────────────────┘
 ```
 
-**核心原则：**
-- 上层只能调用下层，禁止反向依赖
-- 组件间通过消息队列（`app_message_t`）通信
-- 硬件操作必须通过 HAL 层
+核心原则：
+
+- 上层只依赖下层，禁止反向依赖
+- 业务逻辑不直接 include 底层硬件头文件
+- 硬件访问统一经 HAL 或 Port 接口
+- 组件间通信优先走消息（`app_message_t` + 队列）
 
 ---
 
-## 二、新增硬件（3步流程）
+## 二、目录与职责速查
 
-当需要添加新硬件（如温度传感器、新型LED等）时：
+常见目录：
 
-### 步骤 1：创建 Driver 组件
+```text
+components/
+├── app_coordinator/                 # 协调器与状态机
+├── common_data_types/               # 命令、消息、通用类型
+├── hal_interface/                   # HAL 接口声明与配置入口
+├── hal_esp32/                       # 真机 HAL 实现
+├── hal_mock/                        # Mock HAL 实现（Host）
+├── driver_button/                   # 按键驱动（真机）
+├── driver_led/                      # LED 驱动（真机）
+├── feedback_policy/                 # 纯策略逻辑（可 mock 端口）
+└── feature_button_led_controller/   # 复杂控制逻辑（可 mock 端口）
 
+tests/host_poc/                      # Host Mock 测试子工程
 ```
-components/driver_<硬件名>/
+
+职责边界：
+
+- `driver_*`：只做硬件控制，不放业务决策
+- `hal_*`：把硬件细节收敛为统一接口
+- `feature_*`：状态机、策略、规则、容错
+- `app_coordinator`：跨 feature 协同与消息编排
+
+---
+
+## 三、新增硬件与业务的标准流程
+
+### 1. 新增硬件（Driver → HAL）
+
+步骤：
+
+1. 创建 `components/driver_<name>/`
+2. 在 `hal_interface.h` 声明抽象接口
+3. 在 `hal_esp32.c` 接真实驱动
+4. 在 `hal_mock.c` 给出 Host 假实现
+
+检查点：
+
+- [ ] Driver 不包含业务逻辑
+- [ ] HAL 接口命名清晰、参数稳定
+- [ ] mock 路径能编译（Host）
+- [ ] 真机路径能编译（ESP 目标）
+
+### 2. 新增业务逻辑（Feature）
+
+步骤：
+
+1. 在 `feature_*` 组件中实现纯决策逻辑
+2. 仅通过 HAL/Port 接口调用硬件动作
+3. 必要时通过 `app_message_t` 通知 Coordinator
+4. 优先先写 Host Mock 用例，再补实现（TDD）
+
+---
+
+## 四、分层测试策略（重点）
+
+不要把所有测试都压到真机。推荐三层并行：
+
+### 层 A：Host Mock 单元测试（毫秒级反馈）
+
+目标：
+
+- 覆盖 Feature/Policy 的决策与状态机
+- 覆盖错误注入（失败返回、边界输入）
+- 快速回归，支持 AI/CI 闭环
+
+不负责：
+
+- 真实 GPIO 电平与时序
+- ISR/中断电气细节
+- 板级噪声、供电、接线问题
+
+### 层 B：真机 Driver/HAL 单元测试
+
+目标：
+
+- 验证 GPIO 输出、按键事件、去抖、时序
+- 验证 driver 与 HAL 在真实板卡上行为一致
+
+### 层 C：系统级 HIL（硬件在环）
+
+目标：
+
+- 验证并发负载、任务调度、外设互相影响
+- 验证长稳、极端环境、电气行为
+
+结论：
+
+- Host Mock 不是替代真机，而是把问题前移
+- 真机测试不是替代 Mock，而是验证物理现实
+
+---
+
+## 五、Host Mock 方法（Unity + CMock）实操
+
+本仓库已按 ESP-IDF 官方推荐方式落地：
+
+- 使用 `idf_component_mock`
+- 使用 `mock/mock_config.yaml`
+- 使用 Linux Host target（`idf.py --preview set-target linux`）
+
+### 0. 先定义“可 mock 边界”
+
+原则：mock 的是“硬件边界接口”，不是业务逻辑本体。
+
+示例 1（feedback_policy）：
+
+- 被测逻辑：`feedback_policy_show()`
+- 被 mock 接口：`feedback_hal_buzzer_beep()`
+
+示例 2（button_led_controller）：
+
+- 被测逻辑：`feature_button_led_controller_*()`
+- 被 mock 接口：`feature_button_led_port_set_led()` / `feature_button_led_port_beep()`
+
+### 1. 编写 Port/HAL 头文件（被 mock 对象）
+
+示例文件：
+
+- `components/feedback_policy/private_include/feedback_hal.h`
+- `components/feature_button_led_controller/private_include/feature_button_led_port.h`
+
+### 2. 在被测组件中只调用 Port/HAL
+
+示例：
+
+- `feedback_policy.c` 只依赖 `feedback_hal.h`
+- `feature_button_led_controller.c` 只依赖 `feature_button_led_port.h`
+
+### 3. 创建 mock 组件
+
+目录示例：
+
+```text
+tests/host_poc/components/mocked_xxx/
 ├── CMakeLists.txt
-├── include/driver_<硬件名>.h
-└── driver_<硬件名>.c
+└── mock/mock_config.yaml
 ```
 
-**示例 - 新增温度传感器：**
+`CMakeLists.txt` 示例（本仓库同款）：
 
-```c
-// driver_temp_sensor.h
-esp_err_t driver_temp_sensor_init(uint8_t i2c_addr);
-esp_err_t driver_temp_sensor_read(float *temperature);
+```cmake
+idf_component_get_property(controller_dir feature_button_led_controller COMPONENT_DIR)
+
+idf_component_mock(
+    INCLUDE_DIRS "${controller_dir}/private_include"
+    REQUIRES freertos
+    MOCK_HEADER_FILES "${controller_dir}/private_include/feature_button_led_port.h"
+)
 ```
 
-### 步骤 2：扩展 HAL 接口
+`mock/mock_config.yaml` 最小示例：
 
-在 `hal_interface.h` 添加抽象接口：
-
-```c
-// 温度传感器 HAL
-esp_err_t hal_temp_init(void);
-esp_err_t hal_temp_read(float *temperature);
+```yaml
+:cmock:
+  :plugins:
+    - expect
+    - expect_any_args
 ```
 
-同时更新：
-- `hal_esp32.c` - 调用真实驱动
-- `hal_mock.c` - 返回模拟数据
+### 4. 把被测组件加入 Host 工程
 
-### 步骤 3：创建 Feature 组件（如需业务逻辑）
+`tests/host_poc/CMakeLists.txt` 关键项：
 
-```c
-// feature_temp_monitor.c
-// 监控温度，超阈值发送 CMD_TEMP_WARNING 到队列
-```
+- `set(COMPONENTS main)`（Host 推荐做法）
+- `EXTRA_COMPONENT_DIRS` 指向被测业务组件目录
 
-**检查清单：**
-- [ ] Driver 层只做硬件操作，无业务逻辑
-- [ ] HAL 接口已添加 Mock 实现
-- [ ] Feature 通过消息队列通知 Coordinator
+### 5. 在测试代码中断言 mock 调用
 
----
+典型断言：
 
-## 三、新增业务逻辑（联动多硬件）
+- `xxx_ExpectAndReturn(...)`
+- 校验参数、调用顺序、错误透传
 
-当需要实现跨硬件的业务逻辑（如"传感器超阈值 → LED闪烁 + 蜂鸣器报警"）时：
+### 6. 运行测试
 
-### 方式一：在 Feature 层实现（推荐）
-
-创建新的 Feature 组件处理业务逻辑：
-
-```c
-// feature_alert_manager.c
-#include "hal_interface.h"
-#include "common_data_types.h"
-
-static QueueHandle_t s_queue;
-
-// 初始化时保存队列引用
-esp_err_t feature_alert_manager_init(QueueHandle_t queue, EventGroupHandle_t events) {
-    s_queue = queue;
-    return ESP_OK;
-}
-
-// 处理传感器数据，触发报警
-void feature_alert_manager_check(int16_t sensor_value) {
-    if (sensor_value > THRESHOLD) {
-        hal_led_set_color(255, 0, 0);      // 红色
-        hal_buzzer_beep(3, 200, 100);      // 3声报警
-
-        // 通知 Coordinator
-        app_message_t msg = { .command = CMD_SENSOR_ALERT };
-        xQueueSend(s_queue, &msg, 0);
-    }
-}
-```
-
-### 方式二：在 Coordinator 状态机中处理
-
-适用于需要协调多个 Feature 的场景：
-
-```c
-// app_coordinator.c 的消息处理
-case CMD_LIS2DH12_DATA_READY:
-    if (msg.lis2dh12_data.z > 1500) {
-        feature_feedback_show(FEEDBACK_WARNING);
-        // 可调用其他 Feature
-    }
-    break;
-```
-
-**选择原则：**
-
-| 场景 | 推荐方式 |
-|------|----------|
-| 单一硬件触发简单响应 | Feature 层 |
-| 需要状态判断/多Feature协调 | Coordinator |
-
----
-
-## 四、新增命令/消息类型
-
-当业务需要新的事件通知时：
-
-### 步骤 1：在 common_data_types.h 添加命令
-
-```c
-// common_data_types.h
-typedef enum {
-    // ... 现有命令 ...
-
-    // --- 新增：温度监控相关命令 ---
-    CMD_TEMP_UPDATE,          // 温度更新
-    CMD_TEMP_HIGH_WARNING,    // 温度过高警告
-} app_command_t;
-```
-
-### 步骤 2：扩展消息结构（如需携带数据）
-
-```c
-// common_data_types.h
-typedef struct {
-    app_command_t command;
-    int           value;
-    // ... 现有字段 ...
-
-    float temp_data;          // 新增：温度数据
-} app_message_t;
-```
-
-### 步骤 3：在 Coordinator 处理新命令
-
-```c
-// app_coordinator.c
-case CMD_TEMP_HIGH_WARNING:
-    ESP_LOGW(TAG, "Temperature warning: %.1f°C", msg.temp_data);
-    feature_feedback_show(FEEDBACK_WARNING);
-    break;
-```
-
-### 步骤 4：（可选）添加事件位
-
-```c
-// common_data_types.h
-#define TEMP_MONITOR_READY_BIT          (1 << 12)
-#define TEMP_MONITOR_READY_TO_SLEEP_BIT (1 << 13)
-```
-
-**命名规范：**
-- 命令：`CMD_<模块>_<动作>`
-- 事件位：`<模块>_<状态>_BIT`
-
----
-
-## 五、新增 Service 组件
-
-当需要添加通用服务（如新的云平台对接、OTA升级等）时：
-
-### 目录结构
-
-```
-components/service_<服务名>/
-├── CMakeLists.txt
-├── include/service_<服务名>.h
-└── service_<服务名>.c
-```
-
-### 关键原则
-
-**Service 层禁止依赖 Feature 层**，数据通过回调获取：
-
-```c
-// service_cloud_client.h
-typedef esp_err_t (*cloud_data_provider_t)(cloud_data_t *data);
-
-esp_err_t service_cloud_client_init(QueueHandle_t queue);
-esp_err_t service_cloud_client_register_provider(cloud_data_provider_t provider);
-esp_err_t service_cloud_client_start(void);
-```
-
-### 在 Coordinator 中注册
-
-```c
-// app_coordinator.c
-static esp_err_t cloud_data_provider(cloud_data_t *data) {
-    // 从各 Feature 收集数据
-    data->battery = feature_battery_monitor_get_level();
-    data->temp = feature_temp_monitor_get_value();
-    return ESP_OK;
-}
-
-void app_coordinator_init(void) {
-    service_cloud_client_init(s_queue);
-    service_cloud_client_register_provider(cloud_data_provider);
-}
-```
-
-**依赖方向：**
-```
-Coordinator → Service（调用）
-Coordinator → Feature（调用）
-Service ← Coordinator（回调注入数据）
-```
-
----
-
-## 六、快速参考表
-
-### 需求类型速查
-
-| 我要做什么 | 修改哪些文件 | 参考章节 |
-|-----------|-------------|---------|
-| 新增硬件传感器 | driver_* → hal_interface → feature_* | 第二章 |
-| 硬件联动业务 | feature_* 或 app_coordinator | 第三章 |
-| 新增事件/命令 | common_data_types.h → app_coordinator | 第四章 |
-| 对接新云平台 | service_* → app_coordinator注册回调 | 第五章 |
-| 修改反馈效果 | feature_feedback_manager | 直接修改 |
-
----
-
-## 七、按钮 + LED + Mock 测试落地示例（本仓库）
-
-本仓库已按本手册规范新增了一个可直接复用的试点：
-
-- Driver 层：
-  - `components/driver_button`
-  - `components/driver_led`
-- HAL 层：
-  - `hal_interface.h` 新增 button/led 抽象
-  - `hal_esp32.c` 接入真实 driver
-  - `hal_mock.c` 提供 Host 假实现
-- Feature 层：
-  - `components/feature_button_led_controller`
-  - 复杂逻辑：单击常亮、双击心跳闪烁、长按 panic 快闪并自动恢复
-- Host Mock 测试：
-  - `tests/host_poc/components/mocked_feature_button_led_port`
-  - `tests/host_poc/main/test_app_main.c`
-
-### 运行 Host Mock 测试
+推荐一键脚本：
 
 ```bash
 bash scripts/test_host_poc.sh
 ```
 
-或手动执行：
+手动方式：
 
 ```bash
 cd tests/host_poc
@@ -293,80 +234,167 @@ idf.py --preview build
 printf '*\n' | ./build/host_poc.elf
 ```
 
-### 切换到真机测试
+---
+
+## 六、本仓库当前 mock 了什么、测了什么
+
+### A. 实际 mock 对象
+
+1. `feedback_hal_buzzer_beep(...)`
+2. `feature_button_led_port_set_led(...)`
+3. `feature_button_led_port_beep(...)`
+
+说明：
+
+- 这些函数由 CMock 自动生成 `Mock*.c/.h`
+- 测试中通过 `ExpectAndReturn` 控制其返回值
+
+### B. 当前测试覆盖的行为
+
+`tests/host_poc/main/test_app_main.c` 当前包含 8 条用例：
+
+1. `success feedback triggers one beep`
+2. `warning feedback triggers two beeps`
+3. `error feedback propagates HAL failure`
+4. `invalid feedback type is rejected`
+5. `single click arms indicator and beeps once`
+6. `double click enables heartbeat blinking sequence`
+7. `long press enters panic blink then recovers`
+8. `invalid command is rejected by controller`
+
+### C. 当前明确不覆盖（应放真机）
+
+1. 真实 GPIO 电平与硬件时序
+2. 按钮中断/去抖等驱动细节
+3. 整机任务调度 + 外设电气行为
+
+---
+
+## 七、真机单元测试建议（Driver/HAL）
+
+推荐将 driver 的真机验证独立成测试组件（或 test app）：
+
+目标：
+
+- 输入触发是否可靠（单击、双击、长按）
+- LED 输出电平和响应是否正确
+- 长时间运行是否有漏事件/异常复位
+
+建议最小清单：
+
+- [ ] `driver_led_init/set/toggle/deinit` 全路径测试
+- [ ] `driver_button_init/deinit` 与回调触发测试
+- [ ] 去抖参数在不同按键频率下表现
+- [ ] 异常输入（重复 init、空指针、非法 GPIO）
+
+执行方式：
+
+- `idf.py build`
+- `idf.py -p <PORT> flash monitor`
+- 通过串口 Unity 菜单运行目标用例（`*` 运行全部）
+
+---
+
+## 八、Kconfig 配置（按钮/LED/蜂鸣器）
+
+为避免改源码，`hal_esp32` 已支持 Kconfig 配置：
+
+配置入口：
 
 ```bash
-idf.py set-target esp32    # 或你的目标芯片
+idf.py menuconfig
+```
+
+路径：
+
+- `Component config` → `HAL ESP32 Pin Configuration`
+
+关键项：
+
+- `HAL_ESP32_BUZZER_GPIO`
+- `HAL_ESP32_BUZZER_FREQ_HZ`
+- `HAL_ESP32_LED_GPIO`
+- `HAL_ESP32_LED_ACTIVE_HIGH`
+- `HAL_ESP32_BUTTON_GPIO`
+- `HAL_ESP32_BUTTON_ACTIVE_LEVEL`
+
+---
+
+## 九、团队并行协作建议（A/B 分工）
+
+推荐分工：
+
+- A（逻辑负责人）：Feature/Policy + Host Mock + 回归用例
+- B（硬件负责人）：Driver/HAL + 真机驱动测试 + 电气验证
+
+协作关键：
+
+1. 先冻结接口：`hal_interface.h` / `*_port.h`
+2. 双门禁：
+   - Host Mock 必须全绿
+   - 真机构建与板级测试必须通过
+3. 每次改接口必须同步更新：
+   - 真实实现
+   - mock 组件
+   - 对应用例
+4. PR 必须附两类证据：
+   - Host 测试输出
+   - 真机验证结果（日志或记录）
+
+---
+
+## 十、常见问题与排查
+
+### 1. `unknown component` / 组件找不到
+
+- 检查 `EXTRA_COMPONENT_DIRS` 路径是否存在
+- 检查组件名是否与 `idf_component_register` 名一致
+
+### 2. `Mockxxx.h` 生成失败
+
+- 检查 `idf_component_mock` 的 `MOCK_HEADER_FILES` 路径
+- 检查是否安装 Ruby（CMock 需要）
+
+### 3. Host 能过，真机失败
+
+- 优先检查 GPIO/Kconfig 配置
+- 再检查 Driver 实际行为（电平、时序、去抖）
+- 最后检查并发时序问题（任务优先级/队列阻塞）
+
+### 4. 真机能跑，Host 不过
+
+- 通常是业务逻辑和 Port 调用契约不一致
+- 检查 `ExpectAndReturn` 参数、调用顺序、返回值传播
+
+---
+
+## 十一、命令速查
+
+Host Mock：
+
+```bash
+bash scripts/test_host_poc.sh
+```
+
+主工程编译：
+
+```bash
 idf.py build
+```
+
+真机烧录：
+
+```bash
 idf.py -p <PORT> flash monitor
 ```
 
-> 说明：按钮/LED/蜂鸣器引脚已改为 Kconfig 可配置，不需要再改源码。
-> 配置入口：`idf.py menuconfig` → `Component config` → `HAL ESP32 Pin Configuration`。
-> 关键配置项：`HAL_ESP32_BUZZER_GPIO`、`HAL_ESP32_LED_GPIO`、`HAL_ESP32_BUTTON_GPIO`、`HAL_ESP32_BUTTON_ACTIVE_LEVEL`。
-
-### 文件修改检查清单
-
-**每次修改前确认：**
-- [ ] 是否遵循层级依赖（上层→下层）
-- [ ] 硬件操作是否通过 HAL
-- [ ] 是否更新了 CMakeLists.txt 依赖
-- [ ] Mock 实现是否同步更新
-
-**提交前确认：**
-- [ ] `idf.py build` 编译通过
-- [ ] 无跨层依赖警告
-
-### 命名规范
-
-| 类型 | 格式 | 示例 |
-|-----|------|------|
-| Driver组件 | `driver_<硬件>` | driver_temp_sensor |
-| Feature组件 | `feature_<功能>` | feature_temp_monitor |
-| Service组件 | `service_<服务>` | service_cloud_client |
-| 命令枚举 | `CMD_<模块>_<动作>` | CMD_TEMP_HIGH_WARNING |
-| HAL函数 | `hal_<硬件>_<操作>` | hal_temp_read |
-
 ---
 
-## 八、Host-Mock 单元测试（Unity + CMock）
+## 十二、提交前检查清单
 
-为减少“编译-烧录-观察”循环成本，项目已提供 Host 侧 POC：
+- [ ] 代码遵守分层依赖
+- [ ] 新增硬件接口已同步 HAL + mock
+- [ ] Host Mock 测试通过
+- [ ] 真机构建通过
+- [ ] 文档已更新（接口、配置、测试方法）
 
-```
-tests/host_poc/
-├── CMakeLists.txt
-├── main/
-│   ├── CMakeLists.txt
-│   └── test_app_main.c
-└── components/
-    └── mocked_feedback_hal/
-```
-
-### 运行方式
-
-```bash
-bash scripts/test_host_poc.sh
-```
-
-或手动运行：
-
-```bash
-cd tests/host_poc
-idf.py --preview set-target linux
-idf.py --preview build
-printf '*\n' | ./build/host_poc.elf
-```
-
-### 关键约束
-
-- Host 工程根 `CMakeLists.txt` 必须 `set(COMPONENTS main)`，避免自动拉入全部组件
-- Mock 通过 `idf_component_mock` 自动生成，配置文件在 `mock/mock_config.yaml`
-- 业务逻辑组件需通过 HAL Port（例如 `feedback_hal.h`）解耦，禁止在策略逻辑中直接 include 底层驱动头
-- 需要 Ruby 环境用于 CMock 代码生成
-
-### 建议迁移顺序
-
-1. 先迁移“纯决策逻辑 + 错误注入”场景
-2. 再扩展到 MQTT 重连、OTA 回滚、NVS 异常路径
-3. 保持主工程真机构建和 Host 测试双路径都可通过
