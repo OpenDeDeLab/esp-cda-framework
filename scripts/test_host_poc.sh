@@ -17,8 +17,8 @@ HOST_POC_DIR="${SCRIPT_DIR}/../tests/host_poc"
 
 pushd "${HOST_POC_DIR}" >/dev/null
 
-idf.py --preview set-target linux >/dev/null
-idf.py --preview build
+idf.py --preview set-target linux >/dev/null || { echo "set-target failed"; exit 1; }
+idf.py --preview build || { echo "build failed"; exit 1; }
 
 python3 - <<'PY'
 import subprocess

@@ -2,6 +2,11 @@
 
 Component-Driven Architecture (CDA) template for ESP-IDF projects.
 
+## Prerequisites
+
+- ESP-IDF v5.4+
+- Ruby (required for host mock tests using CMock)
+
 ## Quick Start
 
 ```bash
