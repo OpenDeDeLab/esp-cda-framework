@@ -16,6 +16,27 @@ esp_err_t hal_buzzer_init(void);
 esp_err_t hal_buzzer_beep(uint8_t count, uint32_t duration_ms, uint32_t interval_ms);
 
 /*==============================================================================
+ * LED HAL
+ *============================================================================*/
+esp_err_t hal_led_init(void);
+esp_err_t hal_led_set(bool on);
+esp_err_t hal_led_toggle(void);
+
+/*==============================================================================
+ * Button HAL
+ *============================================================================*/
+typedef enum {
+    HAL_BUTTON_EVENT_SINGLE_CLICK = 0,
+    HAL_BUTTON_EVENT_DOUBLE_CLICK,
+    HAL_BUTTON_EVENT_LONG_PRESS,
+} hal_button_event_t;
+
+typedef void (*hal_button_event_cb_t)(hal_button_event_t event, void *user_ctx);
+
+esp_err_t hal_button_init(hal_button_event_cb_t cb, void *user_ctx);
+esp_err_t hal_button_deinit(void);
+
+/*==============================================================================
  * 用户自定义 HAL 接口从这里开始
  *
  * 示例：

@@ -258,6 +258,51 @@ Service ← Coordinator（回调注入数据）
 | 对接新云平台 | service_* → app_coordinator注册回调 | 第五章 |
 | 修改反馈效果 | feature_feedback_manager | 直接修改 |
 
+---
+
+## 七、按钮 + LED + Mock 测试落地示例（本仓库）
+
+本仓库已按本手册规范新增了一个可直接复用的试点：
+
+- Driver 层：
+  - `components/driver_button`
+  - `components/driver_led`
+- HAL 层：
+  - `hal_interface.h` 新增 button/led 抽象
+  - `hal_esp32.c` 接入真实 driver
+  - `hal_mock.c` 提供 Host 假实现
+- Feature 层：
+  - `components/feature_button_led_controller`
+  - 复杂逻辑：单击常亮、双击心跳闪烁、长按 panic 快闪并自动恢复
+- Host Mock 测试：
+  - `tests/host_poc/components/mocked_feature_button_led_port`
+  - `tests/host_poc/main/test_app_main.c`
+
+### 运行 Host Mock 测试
+
+```bash
+bash scripts/test_host_poc.sh
+```
+
+或手动执行：
+
+```bash
+cd tests/host_poc
+idf.py --preview set-target linux
+idf.py --preview build
+printf '*\n' | ./build/host_poc.elf
+```
+
+### 切换到真机测试
+
+```bash
+idf.py set-target esp32    # 或你的目标芯片
+idf.py build
+idf.py -p <PORT> flash monitor
+```
+
+> 说明：当前 `hal_esp32.c` 使用了默认 GPIO 常量（按钮/LED/蜂鸣器），你可按实际板卡在该文件中调整引脚定义。
+
 ### 文件修改检查清单
 
 **每次修改前确认：**

@@ -12,6 +12,7 @@
 #include "common_data_types.h"
 #include "hal_interface.h"
 #include "feature_feedback_manager.h"
+#include "feature_button_led_controller.h"
 
 static const char *TAG = "APP_COORDINATOR";
 
@@ -36,6 +37,44 @@ typedef struct {
 static QueueHandle_t s_command_queue = NULL;
 static EventGroupHandle_t s_event_group = NULL;
 
+static bool map_button_event_to_command(hal_button_event_t event, app_command_t *out_command)
+{
+    if (out_command == NULL) {
+        return false;
+    }
+
+    switch (event) {
+        case HAL_BUTTON_EVENT_SINGLE_CLICK:
+            *out_command = CMD_BUTTON_SINGLE_CLICK;
+            return true;
+        case HAL_BUTTON_EVENT_DOUBLE_CLICK:
+            *out_command = CMD_BUTTON_DOUBLE_CLICK;
+            return true;
+        case HAL_BUTTON_EVENT_LONG_PRESS:
+            *out_command = CMD_BUTTON_LONG_PRESS;
+            return true;
+        default:
+            return false;
+    }
+}
+
+static void hal_button_event_callback(hal_button_event_t event, void *user_ctx)
+{
+    QueueHandle_t queue = (QueueHandle_t)user_ctx;
+    app_command_t command = CMD_SYSTEM_ERROR;
+    if (queue == NULL || !map_button_event_to_command(event, &command)) {
+        return;
+    }
+
+    app_message_t msg = { 0 };
+    msg.command = command;
+    msg.value = (int)(esp_timer_get_time() / 1000ULL);
+
+    if (xQueueSend(queue, &msg, 0) != pdPASS) {
+        ESP_LOGW(TAG, "Button event dropped due to full queue");
+    }
+}
+
 /*==============================================================================
  * 主协调器任务
  *============================================================================*/
@@ -53,10 +92,13 @@ static void app_coordinator_task(void *pvParameters)
     app_message_t received_message;
 
     // 初始化 HAL
-    hal_buzzer_init();
+    ESP_ERROR_CHECK(hal_buzzer_init());
+    ESP_ERROR_CHECK(hal_led_init());
+    ESP_ERROR_CHECK(hal_button_init(hal_button_event_callback, command_queue));
 
     // 初始化 Feature
-    feature_feedback_manager_init();
+    ESP_ERROR_CHECK(feature_feedback_manager_init());
+    ESP_ERROR_CHECK(feature_button_led_controller_init());
 
     ESP_LOGI(TAG, "=== App Coordinator Started ===");
 
@@ -73,17 +115,20 @@ static void app_coordinator_task(void *pvParameters)
             switch (received_message.command) {
                 case CMD_BUTTON_SINGLE_CLICK:
                     ESP_LOGI(TAG, "Button single click received");
-                    feature_feedback_show(FEEDBACK_SUCCESS);
+                    ESP_ERROR_CHECK(feature_button_led_controller_handle_command(
+                        CMD_BUTTON_SINGLE_CLICK, (uint32_t)(esp_timer_get_time() / 1000ULL)));
                     break;
 
                 case CMD_BUTTON_DOUBLE_CLICK:
                     ESP_LOGI(TAG, "Button double click received");
-                    feature_feedback_show(FEEDBACK_WARNING);
+                    ESP_ERROR_CHECK(feature_button_led_controller_handle_command(
+                        CMD_BUTTON_DOUBLE_CLICK, (uint32_t)(esp_timer_get_time() / 1000ULL)));
                     break;
 
                 case CMD_BUTTON_LONG_PRESS:
                     ESP_LOGI(TAG, "Button long press received");
-                    feature_feedback_show(FEEDBACK_ERROR);
+                    ESP_ERROR_CHECK(feature_button_led_controller_handle_command(
+                        CMD_BUTTON_LONG_PRESS, (uint32_t)(esp_timer_get_time() / 1000ULL)));
                     break;
 
                 case CMD_SYSTEM_INIT_COMPLETE:
@@ -123,6 +168,8 @@ static void app_coordinator_task(void *pvParameters)
             default:
                 break;
         }
+
+        ESP_ERROR_CHECK(feature_button_led_controller_tick((uint32_t)(esp_timer_get_time() / 1000ULL)));
 
         vTaskDelay(pdMS_TO_TICKS(10));
     }
