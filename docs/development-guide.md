@@ -279,3 +279,47 @@ Service ← Coordinator（回调注入数据）
 | Service组件 | `service_<服务>` | service_cloud_client |
 | 命令枚举 | `CMD_<模块>_<动作>` | CMD_TEMP_HIGH_WARNING |
 | HAL函数 | `hal_<硬件>_<操作>` | hal_temp_read |
+
+---
+
+## 七、Host-Mock 单元测试（Unity + CMock）
+
+为减少“编译-烧录-观察”循环成本，项目已提供 Host 侧 POC：
+
+```
+tests/host_poc/
+├── CMakeLists.txt
+├── main/
+│   ├── CMakeLists.txt
+│   └── test_app_main.c
+└── components/
+    └── mocked_feedback_hal/
+```
+
+### 运行方式
+
+```bash
+bash scripts/test_host_poc.sh
+```
+
+或手动运行：
+
+```bash
+cd tests/host_poc
+idf.py --preview set-target linux
+idf.py --preview build
+printf '*\n' | ./build/host_poc.elf
+```
+
+### 关键约束
+
+- Host 工程根 `CMakeLists.txt` 必须 `set(COMPONENTS main)`，避免自动拉入全部组件
+- Mock 通过 `idf_component_mock` 自动生成，配置文件在 `mock/mock_config.yaml`
+- 业务逻辑组件需通过 HAL Port（例如 `feedback_hal.h`）解耦，禁止在策略逻辑中直接 include 底层驱动头
+- 需要 Ruby 环境用于 CMock 代码生成
+
+### 建议迁移顺序
+
+1. 先迁移“纯决策逻辑 + 错误注入”场景
+2. 再扩展到 MQTT 重连、OTA 回滚、NVS 异常路径
+3. 保持主工程真机构建和 Host 测试双路径都可通过

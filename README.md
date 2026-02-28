@@ -16,6 +16,24 @@ idf.py build
 idf.py -p /dev/ttyUSB0 flash monitor
 ```
 
+## Host Mock Test (POC)
+
+Linux host test project is under `tests/host_poc` and uses Unity + CMock (`idf_component_mock`).
+
+```bash
+# Run host-side mock tests (no board required)
+bash scripts/test_host_poc.sh
+```
+
+Manual run:
+
+```bash
+cd tests/host_poc
+idf.py --preview set-target linux
+idf.py --preview build
+printf '*\n' | ./build/host_poc.elf
+```
+
 ## Architecture
 
 ```
