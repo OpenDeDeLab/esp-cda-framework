@@ -327,7 +327,7 @@ idf.py -p <PORT> flash monitor
 
 ---
 
-## 七、Host-Mock 单元测试（Unity + CMock）
+## 八、Host-Mock 单元测试（Unity + CMock）
 
 为减少“编译-烧录-观察”循环成本，项目已提供 Host 侧 POC：
 
