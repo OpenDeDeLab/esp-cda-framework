@@ -6,12 +6,12 @@
 
 static const char *TAG = "HAL_ESP32";
 
-#define HAL_BUZZER_GPIO         GPIO_NUM_2
-#define HAL_BUZZER_FREQ_HZ      4000
-#define HAL_LED_GPIO            GPIO_NUM_8
-#define HAL_LED_ACTIVE_HIGH     true
-#define HAL_BUTTON_GPIO         GPIO_NUM_9
-#define HAL_BUTTON_ACTIVE_LEVEL 0
+#define HAL_BUZZER_GPIO         ((gpio_num_t)CONFIG_HAL_ESP32_BUZZER_GPIO)
+#define HAL_BUZZER_FREQ_HZ      (CONFIG_HAL_ESP32_BUZZER_FREQ_HZ)
+#define HAL_LED_GPIO            ((gpio_num_t)CONFIG_HAL_ESP32_LED_GPIO)
+#define HAL_LED_ACTIVE_HIGH     (CONFIG_HAL_ESP32_LED_ACTIVE_HIGH)
+#define HAL_BUTTON_GPIO         ((gpio_num_t)CONFIG_HAL_ESP32_BUTTON_GPIO)
+#define HAL_BUTTON_ACTIVE_LEVEL (CONFIG_HAL_ESP32_BUTTON_ACTIVE_LEVEL)
 
 static hal_button_event_cb_t s_button_cb = NULL;
 static void *s_button_user_ctx = NULL;

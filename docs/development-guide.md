@@ -301,7 +301,9 @@ idf.py build
 idf.py -p <PORT> flash monitor
 ```
 
-> 说明：当前 `hal_esp32.c` 使用了默认 GPIO 常量（按钮/LED/蜂鸣器），你可按实际板卡在该文件中调整引脚定义。
+> 说明：按钮/LED/蜂鸣器引脚已改为 Kconfig 可配置，不需要再改源码。
+> 配置入口：`idf.py menuconfig` → `Component config` → `HAL ESP32 Pin Configuration`。
+> 关键配置项：`HAL_ESP32_BUZZER_GPIO`、`HAL_ESP32_LED_GPIO`、`HAL_ESP32_BUTTON_GPIO`、`HAL_ESP32_BUTTON_ACTIVE_LEVEL`。
 
 ### 文件修改检查清单
 

@@ -1,0 +1,44 @@
+menu "HAL ESP32 Pin Configuration"
+    depends on HAL_IMPL_ESP32
+
+    config HAL_ESP32_BUZZER_GPIO
+        int "Buzzer GPIO"
+        range 0 48
+        default 2
+        help
+            GPIO used by buzzer driver.
+
+    config HAL_ESP32_BUZZER_FREQ_HZ
+        int "Buzzer Frequency (Hz)"
+        range 100 20000
+        default 4000
+        help
+            PWM frequency used by buzzer driver.
+
+    config HAL_ESP32_LED_GPIO
+        int "LED GPIO"
+        range 0 48
+        default 8
+        help
+            GPIO used by LED driver.
+
+    config HAL_ESP32_LED_ACTIVE_HIGH
+        bool "LED active high"
+        default y
+        help
+            Enable if LED turns on with high level.
+
+    config HAL_ESP32_BUTTON_GPIO
+        int "Button GPIO"
+        range 0 48
+        default 9
+        help
+            GPIO used by button driver.
+
+    config HAL_ESP32_BUTTON_ACTIVE_LEVEL
+        int "Button Active Level"
+        range 0 1
+        default 0
+        help
+            0 means active low, 1 means active high.
+endmenu
