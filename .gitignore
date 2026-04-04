@@ -11,6 +11,7 @@ managed_components/
 .vscode/
 .idea/
 *.code-workspace
+.worktrees/
 
 # Logs
 *.log
