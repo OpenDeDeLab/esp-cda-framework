@@ -81,3 +81,9 @@ coverage.xml
 
 # Custom config (if you have local overrides)
 sdkconfig.local
+
+# Local benchmark data / generated analysis artifacts
+captures/
+
+# Local host test build artifacts
+tests/host_poc/build-linux/

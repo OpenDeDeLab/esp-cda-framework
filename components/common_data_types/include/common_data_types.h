@@ -40,6 +40,99 @@ typedef struct {
 } app_message_t;
 
 /*==============================================================================
+ * 传感器原始数据类型
+ *==============================================================================*/
+typedef struct {
+    int16_t x;
+    int16_t y;
+    int16_t z;
+} raw_vec3_i16_t;
+
+typedef struct {
+    float x;
+    float y;
+    float z;
+} vec3_f_t;
+
+typedef struct {
+    int16_t temperature_raw;
+    raw_vec3_i16_t accel_raw;
+    raw_vec3_i16_t gyro_raw;
+    uint64_t timestamp_us;
+    bool valid;
+} icm42688_raw_sample_t;
+
+typedef struct {
+    float temperature_c;
+    vec3_f_t accel_mps2;
+    vec3_f_t gyro_dps;
+    uint64_t timestamp_us;
+    bool valid;
+} icm42688_engineering_sample_t;
+
+typedef struct {
+    int32_t gyro_z_raw;
+    uint64_t timestamp_us;
+    bool valid;
+} xv7011_raw_sample_t;
+
+typedef struct {
+    float quat_wxyz[4];
+    vec3_f_t euler_deg;
+    vec3_f_t accel_mps2;
+    vec3_f_t gyro_dps;
+    uint64_t timestamp_us;
+    bool valid;
+} im948_sample_t;
+
+typedef struct {
+    uint8_t current_baud_code;
+    uint32_t current_baud_rate;
+    uint8_t report_hz;
+    uint16_t report_tag;
+    uint8_t gyro_filter;
+    uint8_t accel_filter;
+    uint8_t mag_filter;
+    bool imu_on;
+    bool auto_report_on;
+    uint64_t timestamp_us;
+    bool valid;
+} im948_device_status_t;
+
+typedef struct {
+    float quat6d_wxyz[4];
+    vec3_f_t euler_deg;
+    vec3_f_t gyro_radps;
+    vec3_f_t accel_mps2;
+    float acc_norm;
+    float dt_s;
+    float bias_radps[3];
+    float bias_z_dps;
+    uint64_t sample_timestamp_us;
+    uint64_t update_duration_us;
+    uint32_t overrun_count;
+    bool rest_detected;
+    bool valid;
+} icm42688_vqf_sample_t;
+
+typedef struct {
+    icm42688_raw_sample_t icm42688;
+    icm42688_engineering_sample_t icm42688_eng;
+    xv7011_raw_sample_t xv7011;
+    im948_sample_t im948;
+    uint64_t snapshot_time_us;
+    bool valid;
+} sensor_raw_snapshot_t;
+
+typedef struct {
+    uint64_t capture_t_us;
+    icm42688_engineering_sample_t icm;
+    im948_sample_t im948;
+    uint32_t overrun_count;
+    bool valid;
+} icm_im948_benchmark_sample_t;
+
+/*==============================================================================
  * 系统事件位定义
  *============================================================================*/
 #define SYSTEM_READY_BIT                (1 << 0)

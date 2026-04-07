@@ -41,4 +41,53 @@ menu "HAL ESP32 Pin Configuration"
         default 0
         help
             0 means active low, 1 means active high.
+
+    config HAL_ESP32_SENSOR_SPI_SCK_GPIO
+        int "Sensor SPI SCK GPIO"
+        range 0 48
+        default 6
+        help
+            Shared SPI SCK GPIO for XV7011 and ICM42688.
+
+    config HAL_ESP32_SENSOR_SPI_MISO_GPIO
+        int "Sensor SPI MISO GPIO"
+        range 0 48
+        default 2
+        help
+            Shared SPI MISO GPIO for XV7011 and ICM42688.
+
+    config HAL_ESP32_SENSOR_SPI_MOSI_GPIO
+        int "Sensor SPI MOSI GPIO"
+        range 0 48
+        default 7
+        help
+            Shared SPI MOSI GPIO for XV7011 and ICM42688.
+
+    config HAL_ESP32_ICM42688_CS_GPIO
+        int "ICM42688 CS GPIO"
+        range 0 48
+        default 8
+        help
+            Chip select GPIO for ICM42688.
+
+    config HAL_ESP32_XV7011_CS_GPIO
+        int "XV7011 CS GPIO"
+        range 0 48
+        default 10
+        help
+            Chip select GPIO for XV7011.
+
+    config HAL_ESP32_IM948_TX_GPIO
+        int "IM948 TX GPIO"
+        range 0 48
+        default 0
+        help
+            UART TX GPIO connected to IM948 RX.
+
+    config HAL_ESP32_IM948_RX_GPIO
+        int "IM948 RX GPIO"
+        range 0 48
+        default 1
+        help
+            UART RX GPIO connected to IM948 TX.
 endmenu

@@ -1,0 +1,36 @@
+menu "App Coordinator"
+
+config APP_USE_VQF_SERVICE
+    bool "Use dedicated ICM42688 VQF service"
+    default n
+    help
+        Enable the dedicated 250 Hz ICM42688 + official VQF service instead of
+        the generic multi-sensor sampler path. This prevents two independent
+        high-rate services from competing for the shared SPI bus.
+
+config APP_USE_IM948_BENCHMARK_SERVICE
+    bool "Use ICM42688 + IM948 benchmark capture service"
+    default n
+    depends on !APP_USE_VQF_SERVICE
+    help
+        Enable the dedicated benchmark capture path for collecting ICM42688
+        500 Hz engineering data and IM948 reference outputs in a single event
+        stream CSV-friendly log.
+
+choice APP_VQF_DIAG_LEVEL
+    prompt "VQF diagnostic output detail level"
+    depends on APP_USE_VQF_SERVICE
+    default APP_VQF_DIAG_FULL
+
+config APP_VQF_DIAG_COMPACT
+    bool "Compact: euler + rest + timing"
+
+config APP_VQF_DIAG_FULL
+    bool "Full: euler + quat + raw_input + bias_xyz + debiased_gyr_z + timing"
+
+config APP_VQF_DIAG_OFF
+    bool "No diagnostic output"
+
+endchoice
+
+endmenu
